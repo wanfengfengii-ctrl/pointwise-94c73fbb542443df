@@ -1,6 +1,6 @@
 import unittest
 from bench.rig import Rig
-from bench.shift import audit, point_dose, row, seed
+from bench.shift import audit, late, point_dose, row, seed
 from uvbank.handover import handover
 
 
@@ -37,3 +37,22 @@ class ShiftTest(unittest.TestCase):
     def test_empty_and_one_machine(self):
         self.assertEqual(audit(self.old), (0, {}))
         self.assertEqual(self.rig.cabinet('old', (0,)).submit(row('E1', 1)), 'UNAVAILABLE')
+
+    def test_swapped_old_pair_cannot_sign_after_handover(self):
+        seed(self.old)
+        late(self.old)
+        self.assertEqual(handover(self.old, self.new), 'OK')
+        alternate = self.rig.cabinet('old', (1, 2))
+        self.assertIn(alternate.submit(row('E3', 3)), ('MOVED', 'UNAVAILABLE'))
+        self.assertEqual(self.new.submit(row('E4', 5)), 'OK')
+        total, found = audit(self.new)
+        self.assertEqual(total, 17)
+        self.assertEqual(found['E4'], row('E4', 5))
+        self.assertNotIn('E3', found)
+        old_total, old_found = audit(alternate)
+        self.assertEqual(old_total, 12)
+        self.assertNotIn('E3', old_found)
+
+    def test_copy_pause_exposures_reach_new_cabinet(self):
+        from bench.incident import delta
+        delta(self.rig)

@@ -7,11 +7,15 @@ class Session:
         self.m = machine
         self.locked = False
         self.reader = None
+        self.scanner = None
 
     def close(self):
         if self.reader:
             self.reader.close()
             self.reader = None
+        if self.scanner is not None:
+            self.scanner.close()
+            self.scanner = None
         if self.locked:
             self.m.admission.release()
             self.locked = False
@@ -43,6 +47,11 @@ class Session:
             return True
         if op == 'next' and self.reader:
             return list(islice(self.reader.rows, 32))
+        if op == 'scan' and self.locked and self.scanner is None:
+            self.scanner = m.ledger.scan()
+            return True
+        if op == 'scan_next' and self.scanner is not None:
+            return self.scanner.next_batch()
         if op == 'compact':
             compact(m.ledger, m.gates)
             return True
